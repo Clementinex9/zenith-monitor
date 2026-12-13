@@ -1,0 +1,111 @@
+/* Text colors are inherited from the shell theme; only accents are fixed. */
+.zenith-panel-box {
+  spacing: 6px;
+}
+
+.zenith-panel-meter {
+  width: 13px;
+  height: 14px;
+}
+
+.zenith-panel-label {
+  font-feature-settings: "tnum";
+}
+
+.zenith-popup {
+  spacing: 14px;
+  min-width: 376px;
+  padding: 10px 14px 8px;
+}
+
+.zenith-header {
+  spacing: 12px;
+}
+
+.zenith-title {
+  font-weight: bold;
+}
+
+.zenith-subtitle {
+  font-size: 0.85em;
+  padding-top: 2px;
+}
+
+.zenith-status {
+  spacing: 6px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background-color: rgba(128, 128, 128, 0.16);
+}
+
+.zenith-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 4px;
+  background-color: #30d158;
+}
+
+.zenith-status-dot.offline {
+  background-color: rgba(128, 128, 128, 0.75);
+}
+
+.zenith-status-label {
+  font-size: 0.8em;
+  font-weight: bold;
+}
+
+.zenith-rows {
+  spacing: 11px;
+}
+
+.zenith-row {
+  spacing: 10px;
+}
+
+.zenith-row-key {
+  width: 36px;
+  font-size: 0.9em;
+}
+
+.zenith-row-value {
+  width: 42px;
+  font-weight: bold;
+  text-align: right;
+  font-feature-settings: "tnum";
+}
+
+.zenith-bar {
+  width: 88px;
+  height: 6px;
+  border-radius: 3px;
+  background-color: rgba(128, 128, 128, 0.25);
+}
+
+.zenith-bar-fill {
+  height: 6px;
+  border-radius: 3px;
+}
+
+.zenith-fill-cpu { background-color: #0a84ff; }
+.zenith-fill-gpu { background-color: #bf5af2; }
+.zenith-fill-memory { background-color: #40c8e0; }
+.zenith-fill-battery { background-color: #30d158; }
+.zenith-fill-swap { background-color: #ff9f0a; }
+.zenith-bar-fill.zenith-fill-warning { background-color: #ff9f0a; }
+.zenith-bar-fill.zenith-fill-danger { background-color: #ff453a; }
+
+.zenith-rates {
+  width: 140px;
+  spacing: 8px;
+}
+
+.zenith-rate {
+  font-weight: bold;
+  font-size: 0.9em;
+  font-feature-settings: "tnum";
+}
+
+.zenith-row-detail {
+  font-size: 0.9em;
+  font-feature-settings: "tnum";
+}

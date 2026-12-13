@@ -1,0 +1,7 @@
+{
+  "uuid": "zenith-monitor@local",
+  "name": "Zenith Monitor Top Bar",
+  "description": "Zenith Monitor 的 Ubuntu/GNOME 顶栏摘要、电池状态与悬停详情",
+  "shell-version": ["45", "46", "47", "48", "49", "50"],
+  "version": 3
+}

@@ -1,0 +1,8 @@
+build/
+dist/
+*.user
+*.autosave
+.cache/
+.vscode/
+.idea/
+compile_commands.json
