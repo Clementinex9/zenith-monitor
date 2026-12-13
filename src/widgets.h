@@ -146,7 +146,9 @@ public:
     explicit SegmentedControl(const QStringList& items, QWidget* parent = nullptr);
 
     [[nodiscard]] int currentIndex() const { return m_index; }
+    [[nodiscard]] QStringList items() const { return m_items; }
     void setCurrentIndex(int index, bool animate = true);
+    void setSilentIndex(int index, bool animate = true);
     void setItems(const QStringList& items);
 
     [[nodiscard]] QSize sizeHint() const override;
@@ -168,6 +170,26 @@ private:
     QVariantAnimation* m_anim = nullptr;
 
     [[nodiscard]] int indexAt(const QPointF& pos) const;
+};
+
+class AppleSwitch : public QAbstractButton {
+    Q_OBJECT
+public:
+    explicit AppleSwitch(QWidget* parent = nullptr);
+    void setCheckedSilent(bool checked, bool animate = true);
+    [[nodiscard]] bool isSwitchOn() const { return m_checked; }
+
+signals:
+    void toggledByUser(bool checked);
+
+protected:
+    void paintEvent(QPaintEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
+
+private:
+    bool m_checked = false;
+    double m_pos = 0.0;
+    QVariantAnimation* m_anim = nullptr;
 };
 
 class AppearanceToggle : public QAbstractButton {

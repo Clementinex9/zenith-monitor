@@ -2,6 +2,7 @@
 #include "dashboard.h"
 #include "hud.h"
 #include "metrics.h"
+#include "power_control.h"
 #include "runtime.h"
 #include "theme.h"
 
@@ -40,6 +41,25 @@ int renderPreviews(QApplication& app, const QString& outDir) {
     base.hostname = QStringLiteral("zenith-ubuntu");
     base.uptime = 4 * 3600 + 28 * 60;
     if (base.battery.present) {
+        base.battery.serial_number = QStringLiteral("SN-DEMO-8420");
+    } else {
+        base.battery.present = true;
+        base.battery.name = QStringLiteral("BAT0");
+        base.battery.status = QStringLiteral("Charging");
+        base.battery.ac_online = true;
+        base.battery.ac_name = QStringLiteral("ADP0");
+        base.battery.percent = 58.0;
+        base.battery.energy_now_wh = 29.0;
+        base.battery.energy_full_wh = 50.1;
+        base.battery.energy_design_wh = 61.0;
+        base.battery.power_watts = 19.5;
+        base.battery.health_percent = 82.1;
+        base.battery.cycle_count = 187;
+        base.battery.charge_mode = QStringLiteral("Standard");
+        base.battery.available_charge_modes = {QStringLiteral("Fast"), QStringLiteral("Standard"), QStringLiteral("Long_Life")};
+        base.battery.platform_profile = QStringLiteral("balanced");
+        base.battery.available_profiles = {QStringLiteral("low-power"), QStringLiteral("balanced"), QStringLiteral("performance")};
+        base.battery.usb_charging = true;
         base.battery.serial_number = QStringLiteral("SN-DEMO-8420");
     }
     base.processes = {
@@ -133,6 +153,12 @@ int main(int argc, char* argv[]) {
     rawArgs.reserve(argc);
     for (int i = 0; i < argc; ++i) {
         rawArgs.append(QString::fromLocal8Bit(argv[i]));
+    }
+
+    // Handle privileged --apply-power helper immediately without GUI initialization
+    if (argc >= 2 && rawArgs[1] == QStringLiteral("--apply-power")) {
+        QCoreApplication coreApp(argc, argv);
+        return zenith::PowerController::executePrivilegedApply(rawArgs.mid(2));
     }
 
     QCommandLineParser parser;

@@ -265,6 +265,13 @@ class BatteryPage : public QWidget {
 public:
     explicit BatteryPage(QWidget* parent = nullptr);
     void setSnapshot(const MetricSnapshot& snapshot);
+    void setControlBusy(bool busy, const QString& statusText = QString(), const QString& statusRole = QStringLiteral("tertiary"));
+    void showControlFeedback(bool ok, bool cancelled, const QString& message);
+
+signals:
+    void chargeModeRequested(const QString& batName, const QString& mode, const QString& currentMode);
+    void powerProfileRequested(const QString& profile);
+    void usbChargingRequested(bool enabled);
 
 private:
     // Hero card
@@ -276,6 +283,25 @@ private:
     QLabel* m_powerHero = nullptr;
     QLabel* m_energySub = nullptr;
     BatteryLevelBar* m_levelBar = nullptr;
+
+    // Power control card
+    Card* m_controlCard = nullptr;
+    SegmentedControl* m_chargeControl = nullptr;
+    QLabel* m_chargeDesc = nullptr;
+    SegmentedControl* m_profileControl = nullptr;
+    QLabel* m_profileDesc = nullptr;
+    QWidget* m_usbRow = nullptr;
+    Hairline* m_controlDivider = nullptr;
+    AppleSwitch* m_usbSwitch = nullptr;
+    StatusChip* m_controlStatus = nullptr;
+
+    QString m_currentBatName;
+    QString m_currentChargeMode;
+    QStringList m_chargeModeKeys;
+    QStringList m_profileKeys;
+    bool m_controlBusy = false;
+    bool m_hasLatestSnap = false;
+    MetricSnapshot m_latestSnap;
 
     // Power chart card
     ElidedLabel* m_powerSummary = nullptr;
@@ -323,6 +349,8 @@ public:
     explicit DashboardWindow(QWidget* parent = nullptr);
 
     void setSnapshot(const MetricSnapshot& snapshot);
+    void setPowerControlBusy(bool busy, const QString& statusText = QString(), const QString& role = QStringLiteral("tertiary"));
+    void showPowerControlFeedback(bool ok, bool cancelled, const QString& message);
     void applyTheme();
     void showAndActivate();
     void switchToPage(int index, bool animate = true);
@@ -332,6 +360,9 @@ signals:
     void hideRequested();
     void quitRequested();
     void appearanceToggleRequested();
+    void chargeModeRequested(const QString& batName, const QString& mode, const QString& currentMode);
+    void powerProfileRequested(const QString& profile);
+    void usbChargingRequested(bool enabled);
 
 protected:
     void showEvent(QShowEvent* event) override;

@@ -310,6 +310,9 @@ SegmentedControl::SegmentedControl(const QStringList& items, QWidget* parent)
 }
 
 void SegmentedControl::setItems(const QStringList& items) {
+    if (items == m_items) {
+        return;
+    }
     m_items = items;
     m_index = std::min(m_index, std::max(0, static_cast<int>(items.size()) - 1));
     m_thumbPos = static_cast<double>(m_index);
@@ -317,8 +320,11 @@ void SegmentedControl::setItems(const QStringList& items) {
     update();
 }
 
-void SegmentedControl::setCurrentIndex(int index, bool animate) {
-    if (index < 0 || index >= m_items.size() || index == m_index) {
+void SegmentedControl::setSilentIndex(int index, bool animate) {
+    if (index < 0 || index >= m_items.size()) {
+        return;
+    }
+    if (index == m_index && std::abs(m_thumbPos - index) < 0.01) {
         return;
     }
     m_index = index;
@@ -331,6 +337,13 @@ void SegmentedControl::setCurrentIndex(int index, bool animate) {
         m_thumbPos = static_cast<double>(index);
         update();
     }
+}
+
+void SegmentedControl::setCurrentIndex(int index, bool animate) {
+    if (index < 0 || index >= m_items.size() || index == m_index) {
+        return;
+    }
+    setSilentIndex(index, animate);
     emit currentIndexChanged(m_index);
 }
 
@@ -353,7 +366,7 @@ int SegmentedControl::indexAt(const QPointF& pos) const {
 }
 
 void SegmentedControl::mousePressEvent(QMouseEvent* event) {
-    if (event->button() == Qt::LeftButton) {
+    if (isEnabled() && event->button() == Qt::LeftButton) {
         const int idx = indexAt(event->position());
         if (idx >= 0) {
             setCurrentIndex(idx, true);
@@ -416,13 +429,99 @@ void SegmentedControl::paintEvent(QPaintEvent*) {
     }
 
     painter.setFont(font());
+    const bool enabled = isEnabled();
     for (int i = 0; i < m_items.size(); ++i) {
         const QRectF cell(pad + i * segW, pad, segW, segH);
         const bool active = (i == m_index);
         const bool hovered = (i == m_hoverIndex);
-        painter.setPen(active ? p.text : (hovered ? p.text : p.secondary));
+        QColor textColor = active ? p.text : (hovered && enabled ? p.text : p.secondary);
+        if (!enabled) {
+            textColor = theme::withAlpha(textColor, 130);
+        }
+        painter.setPen(textColor);
         painter.drawText(cell, Qt::AlignCenter, m_items[i]);
     }
+}
+
+// --- AppleSwitch ---
+
+AppleSwitch::AppleSwitch(QWidget* parent) : QAbstractButton(parent) {
+    setFixedSize(44, 24);
+    setCursor(Qt::PointingHandCursor);
+
+    m_anim = new QVariantAnimation(this);
+    m_anim->setDuration(180);
+    m_anim->setEasingCurve(QEasingCurve::OutCubic);
+    connect(m_anim, &QVariantAnimation::valueChanged, this, [this](const QVariant& v) {
+        m_pos = v.toDouble();
+        update();
+    });
+}
+
+void AppleSwitch::setCheckedSilent(bool checked, bool animate) {
+    if (checked == m_checked && std::abs(m_pos - (checked ? 1.0 : 0.0)) < 0.01) {
+        return;
+    }
+    m_checked = checked;
+    const double target = checked ? 1.0 : 0.0;
+    m_anim->stop();
+    if (animate && isVisible()) {
+        m_anim->setStartValue(m_pos);
+        m_anim->setEndValue(target);
+        m_anim->start();
+    } else {
+        m_pos = target;
+        update();
+    }
+}
+
+void AppleSwitch::mouseReleaseEvent(QMouseEvent* event) {
+    if (isEnabled() && event->button() == Qt::LeftButton && rect().contains(event->position().toPoint())) {
+        const bool next = !m_checked;
+        setCheckedSilent(next, true);
+        emit toggledByUser(next);
+        event->accept();
+        return;
+    }
+    QAbstractButton::mouseReleaseEvent(event);
+}
+
+void AppleSwitch::paintEvent(QPaintEvent*) {
+    const auto& p = theme::palette();
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+
+    const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+    const double radius = r.height() / 2.0;
+
+    // Interpolate track color between track and battery green
+    const QColor offTrack = p.track;
+    const QColor onTrack = p.battery;
+    QColor trackColor(
+        qRound(offTrack.red() + (onTrack.red() - offTrack.red()) * m_pos),
+        qRound(offTrack.green() + (onTrack.green() - offTrack.green()) * m_pos),
+        qRound(offTrack.blue() + (onTrack.blue() - offTrack.blue()) * m_pos),
+        qRound(offTrack.alpha() + (onTrack.alpha() - offTrack.alpha()) * m_pos));
+
+    if (!isEnabled()) {
+        trackColor = theme::withAlpha(trackColor, 120);
+    }
+
+    painter.setPen(QPen(p.cardBorder, 0.6));
+    painter.setBrush(trackColor);
+    painter.drawRoundedRect(r, radius, radius);
+
+    // Knob
+    const double pad = 2.5;
+    const double knobD = r.height() - pad * 2.0;
+    const double travel = r.width() - pad * 2.0 - knobD;
+    const QRectF knob(r.left() + pad + m_pos * travel, r.top() + pad, knobD, knobD);
+
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(theme::withAlpha(p.shadow, p.dark ? 110 : 40));
+    painter.drawEllipse(knob.translated(0.0, 0.9));
+    painter.setBrush(QColor(255, 255, 255, isEnabled() ? 255 : 210));
+    painter.drawEllipse(knob);
 }
 
 // --- AppearanceToggle ---

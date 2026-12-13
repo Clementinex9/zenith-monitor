@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(zenith-monitor VERSION 1.0.0 LANGUAGES CXX)
+project(zenith-monitor VERSION 1.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -13,6 +13,7 @@ find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network DBus Test)
 add_library(zenith_core STATIC
     src/formatters.cpp
     src/battery.cpp
+    src/power_control.cpp
     src/metrics.cpp
     src/runtime.cpp
     src/theme.cpp

@@ -40,6 +40,7 @@
 </p>
 
 - **主电池状态与预估**：实时电量胶囊进度条、充放电状态、预估充满 / 剩余可用时间、实时输入/输出功率（`+W` / `-W`）及 ACPI 性能档位（`low-power` / `balanced` / `performance`）。
+- **充电与电源档位控制**：支持在界面内直接切换 **充电档位（快充 / 标准 / 养护模式）**、**性能档位（低电量 / 平衡 / 高性能）** 与 **关机 USB 供电**开关（性能档位与养护模式走 UPower 免密直切，快充与 USB 供电支持直写或自动弹出系统 `pkexec` 授权框，切换后毫秒级刷新）。
 - **近 5 分钟功耗曲线**：动态功率刻度与最低 / 均值 / 峰值统计。
 - **电池健康与策略**：最大容量健康圆环（满充容量 vs 设计容量 Wh）、循环计数、充电策略（快充 / 标准 / 养护模式）及电池养护阈值状态。
 - **电气参数与外设电池**：实时电压 / 标称电压、电流、电芯与制造商信息；通过 `UPower` D-Bus 自动识别蓝牙鼠标、键盘、耳机等无线外设电量。
@@ -136,11 +137,21 @@ chmod +x scripts/*.sh
 ./scripts/uninstall.sh
 ```
 
+### （可选）配置免密快速充电切换
+
+默认情况下，性能档位与养护模式通过 UPower D-Bus 免密直切；切换「快充 (`Fast`)」或「关机 USB 供电」时会在需要时弹出系统 `pkexec` 授权窗口。如需完全免弹窗直切，可运行一次 udev 授权脚本：
+
+```bash
+sudo ./scripts/enable-power-control.sh
+# 如需恢复默认 root 权限：
+sudo ./scripts/disable-power-control.sh
+```
+
 ### 构建 `.deb` 安装包
 
 ```bash
 ./scripts/build-deb.sh
-sudo apt install ./dist/zenith-monitor_1.0.0-1_amd64.deb
+sudo apt install ./dist/zenith-monitor_1.1.0-1_amd64.deb
 ```
 
 ---

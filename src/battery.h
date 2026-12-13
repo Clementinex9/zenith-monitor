@@ -37,8 +37,13 @@ struct BatteryMetrics {
     std::optional<int64_t> time_remaining_sec;
 
     QString charge_mode;
+    QStringList available_charge_modes;
+    bool charge_writable = false;
     std::optional<bool> conservation_mode;
     QString platform_profile;
+    QStringList available_profiles;
+    std::optional<bool> usb_charging;
+    bool usb_charging_writable = false;
 
     QString manufacturer;
     QString model_name;

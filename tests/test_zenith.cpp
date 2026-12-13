@@ -2,6 +2,7 @@
 #include "dashboard.h"
 #include "formatters.h"
 #include "metrics.h"
+#include "power_control.h"
 #include "theme.h"
 
 #include <QDir>
@@ -89,7 +90,9 @@ private slots:
         writeF(QStringLiteral("/class/power_supply/BAT0/model_name"), "L19D4PH3\n");
         writeF(QStringLiteral("/class/power_supply/BAT0/technology"), "Li-poly\n");
         writeF(QStringLiteral("/bus/platform/drivers/ideapad_acpi/VPC2004:00/conservation_mode"), "1\n");
+        writeF(QStringLiteral("/bus/platform/drivers/ideapad_acpi/VPC2004:00/usb_charging"), "1\n");
         writeF(QStringLiteral("/firmware/acpi/platform_profile"), "balanced\n");
+        writeF(QStringLiteral("/firmware/acpi/platform_profile_choices"), "low-power balanced performance\n");
 
         BatteryCollector collector(root, false);
         const BatteryMetrics b = collector.sample();
@@ -102,9 +105,42 @@ private slots:
         QVERIFY(qAbs(b.current_amps.value_or(0.0) - 1.25) < 0.01);
         QCOMPARE(b.cycle_count.value_or(-1), 187);
         QCOMPARE(b.charge_mode, QStringLiteral("Standard"));
+        QCOMPARE(b.available_charge_modes, QStringList({QStringLiteral("Fast"), QStringLiteral("Standard"), QStringLiteral("Long_Life")}));
         QCOMPARE(b.conservation_mode.value_or(false), true);
+        QCOMPARE(b.usb_charging.value_or(false), true);
         QCOMPARE(b.platform_profile, QStringLiteral("balanced"));
+        QCOMPARE(b.available_profiles, QStringList({QStringLiteral("low-power"), QStringLiteral("balanced"), QStringLiteral("performance")}));
         QCOMPARE(b.time_remaining_sec.value_or(0), static_cast<int64_t>(5400));
+    }
+
+    void testPowerControlValidationAndSwitch() {
+        QVERIFY(PowerController::isValidBatteryName(QStringLiteral("BAT0")));
+        QVERIFY(PowerController::isValidBatteryName(QStringLiteral("BAT_1-main")));
+        QVERIFY(!PowerController::isValidBatteryName(QStringLiteral("../ADP0")));
+        QVERIFY(!PowerController::isValidBatteryName(QStringLiteral("BAT0/foo")));
+        QVERIFY(!PowerController::isValidBatteryName(QString()));
+
+        QVERIFY(PowerController::isValidChargeMode(QStringLiteral("Fast")));
+        QVERIFY(PowerController::isValidChargeMode(QStringLiteral("Standard")));
+        QVERIFY(PowerController::isValidChargeMode(QStringLiteral("Long_Life")));
+        QVERIFY(!PowerController::isValidChargeMode(QStringLiteral("Overcharge")));
+
+        QVERIFY(PowerController::isValidProfile(QStringLiteral("low-power")));
+        QVERIFY(PowerController::isValidProfile(QStringLiteral("power-saver")));
+        QVERIFY(PowerController::isValidProfile(QStringLiteral("balanced")));
+        QVERIFY(PowerController::isValidProfile(QStringLiteral("performance")));
+        QVERIFY(!PowerController::isValidProfile(QStringLiteral("turbo")));
+
+        QCOMPARE(PowerController::toUPowerProfileName(QStringLiteral("low-power")), QStringLiteral("power-saver"));
+        QCOMPARE(PowerController::toUPowerProfileName(QStringLiteral("balanced")), QStringLiteral("balanced"));
+        QCOMPARE(PowerController::toUPowerProfileName(QStringLiteral("performance")), QStringLiteral("performance"));
+
+        AppleSwitch sw;
+        QVERIFY(!sw.isSwitchOn());
+        sw.setCheckedSilent(true, false);
+        QVERIFY(sw.isSwitchOn());
+        sw.setCheckedSilent(false, false);
+        QVERIFY(!sw.isSwitchOn());
     }
 
     void testMockSysfsChargeBasedBattery() {
@@ -168,6 +204,11 @@ private slots:
         snap.battery.power_watts = 19.2;
         snap.battery.health_percent = 82.1;
         snap.battery.cycle_count = 187;
+        snap.battery.charge_mode = QStringLiteral("Fast");
+        snap.battery.available_charge_modes = {QStringLiteral("Fast"), QStringLiteral("Standard"), QStringLiteral("Long_Life")};
+        snap.battery.platform_profile = QStringLiteral("balanced");
+        snap.battery.available_profiles = {QStringLiteral("low-power"), QStringLiteral("balanced"), QStringLiteral("performance")};
+        snap.battery.usb_charging = true;
         snap.gpus.append({QStringLiteral("0"), QStringLiteral("AMD Radeon Vega"), QStringLiteral("AMD"), 22.0, 1024ULL, 2048ULL, 52.0, 5.0, std::nullopt});
         snap.processes.append({101, QStringLiteral("zenith-monitor"), 3.2, 0.4, 40000000ULL});
 

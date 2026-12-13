@@ -464,13 +464,15 @@ void BatterySummaryCard::setSnapshot(const MetricSnapshot& s) {
     QString chipText = QStringLiteral("已充满");
     QString chipRole = QStringLiteral("good");
     if (charging) {
-        chipText = QStringLiteral("正在充电");
+        chipText = (b.charge_mode == QStringLiteral("Fast")) ? QStringLiteral("正在快充") : QStringLiteral("正在充电");
         chipRole = QStringLiteral("battery");
     } else if (discharging) {
         chipText = QStringLiteral("电池供电");
         chipRole = (b.percent.has_value() && *b.percent <= 20.0) ? QStringLiteral("warning") : QStringLiteral("swap");
     } else if (b.status == QStringLiteral("Not charging") && b.ac_online) {
-        chipText = b.conservation_mode.value_or(false) ? QStringLiteral("养护上限") : QStringLiteral("AC 直供");
+        chipText = (b.conservation_mode.value_or(false) || b.charge_mode == QStringLiteral("Long_Life"))
+                       ? QStringLiteral("养护上限")
+                       : QStringLiteral("AC 直供");
         chipRole = QStringLiteral("good");
     }
     m_chip->setState(chipText, chipRole);
@@ -1010,8 +1012,8 @@ void OverviewPage::setSnapshot(const MetricSnapshot& s) {
 
 BatteryPage::BatteryPage(QWidget* parent) : QWidget(parent) {
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(20, 16, 20, 20);
-    root->setSpacing(14);
+    root->setContentsMargins(20, 14, 20, 18);
+    root->setSpacing(12);
 
     // 1. Hero Card
     auto* heroCard = new Card();
@@ -1023,7 +1025,7 @@ BatteryPage::BatteryPage(QWidget* parent) : QWidget(parent) {
     heroHeader->addSpacing(6);
     heroHeader->addWidget(m_acChip);
 
-    m_bigPercent = makeLabel(QStringLiteral("--%"), 34, QFont::Bold, QString(), true, true);
+    m_bigPercent = makeLabel(QStringLiteral("--%"), 32, QFont::Bold, QString(), true, true);
     m_statusText = makeLabel(QStringLiteral("正在读取电池状态…"), 13, QFont::Medium, QStringLiteral("secondary"));
 
     auto* leftHero = new QVBoxLayout();
@@ -1049,19 +1051,100 @@ BatteryPage::BatteryPage(QWidget* parent) : QWidget(parent) {
     m_levelBar = new BatteryLevelBar();
 
     auto* heroLayout = new QVBoxLayout(heroCard);
-    heroLayout->setContentsMargins(18, 16, 18, 16);
-    heroLayout->setSpacing(12);
+    heroLayout->setContentsMargins(18, 14, 18, 14);
+    heroLayout->setSpacing(10);
     heroLayout->addLayout(heroHeader);
     heroLayout->addLayout(heroRow);
     heroLayout->addWidget(m_levelBar);
     root->addWidget(heroCard);
 
-    // 2. Middle Row: Power Chart (3) + Battery Health (2)
+    // 2. Power & Charging Control Card
+    m_controlCard = new Card();
+    auto* ctrlHeader = makeCardHeader(icons::IconKind::Bolt, QStringLiteral("cpu"), QStringLiteral("充电与电源档位控制"));
+    m_controlStatus = new StatusChip();
+    m_controlStatus->setState(QStringLiteral("就绪"), QStringLiteral("good"));
+    ctrlHeader->addStretch(1);
+    ctrlHeader->addWidget(m_controlStatus);
+
+    m_chargeControl = new SegmentedControl({QStringLiteral("快充"), QStringLiteral("标准"), QStringLiteral("养护模式")});
+    m_chargeDesc = makeLabel(QStringLiteral("选择电池充电策略"), 11, QFont::Normal, QStringLiteral("tertiary"));
+
+    auto* chargeCol = new QVBoxLayout();
+    chargeCol->setSpacing(6);
+    auto* chargeTitleRow = new QHBoxLayout();
+    chargeTitleRow->setSpacing(8);
+    chargeTitleRow->addWidget(makeLabel(QStringLiteral("充电档位"), 12, QFont::DemiBold, QStringLiteral("secondary")));
+    chargeTitleRow->addStretch(1);
+    chargeTitleRow->addWidget(m_chargeDesc);
+    chargeCol->addLayout(chargeTitleRow);
+    chargeCol->addWidget(m_chargeControl);
+
+    m_profileControl = new SegmentedControl({QStringLiteral("低电量"), QStringLiteral("平衡"), QStringLiteral("高性能")});
+    m_profileDesc = makeLabel(QStringLiteral("系统功耗与性能调节（免密直切）"), 11, QFont::Normal, QStringLiteral("tertiary"));
+
+    auto* profileCol = new QVBoxLayout();
+    profileCol->setSpacing(6);
+    auto* profileTitleRow = new QHBoxLayout();
+    profileTitleRow->setSpacing(8);
+    profileTitleRow->addWidget(makeLabel(QStringLiteral("性能档位"), 12, QFont::DemiBold, QStringLiteral("secondary")));
+    profileTitleRow->addStretch(1);
+    profileTitleRow->addWidget(m_profileDesc);
+    profileCol->addLayout(profileTitleRow);
+    profileCol->addWidget(m_profileControl);
+
+    auto* controlsGrid = new QHBoxLayout();
+    controlsGrid->setSpacing(24);
+    controlsGrid->addLayout(chargeCol, 1);
+    controlsGrid->addLayout(profileCol, 1);
+
+    m_controlDivider = new Hairline();
+    m_usbRow = new QWidget();
+    auto* usbLayout = new QHBoxLayout(m_usbRow);
+    usbLayout->setContentsMargins(0, 2, 0, 0);
+    usbLayout->setSpacing(10);
+    auto* usbTextCol = new QHBoxLayout();
+    usbTextCol->setSpacing(8);
+    usbTextCol->addWidget(makeLabel(QStringLiteral("关机 USB 供电"), 12, QFont::Medium));
+    usbTextCol->addWidget(makeLabel(QStringLiteral("合盖或关机时继续通过 USB 接口对外供电"), 11, QFont::Normal, QStringLiteral("tertiary")));
+    m_usbSwitch = new AppleSwitch();
+    usbLayout->addLayout(usbTextCol);
+    usbLayout->addStretch(1);
+    usbLayout->addWidget(m_usbSwitch);
+
+    auto* ctrlLayout = new QVBoxLayout(m_controlCard);
+    ctrlLayout->setContentsMargins(16, 13, 16, 13);
+    ctrlLayout->setSpacing(10);
+    ctrlLayout->addLayout(ctrlHeader);
+    ctrlLayout->addLayout(controlsGrid);
+    ctrlLayout->addWidget(m_controlDivider);
+    ctrlLayout->addWidget(m_usbRow);
+    root->addWidget(m_controlCard);
+
+    connect(m_chargeControl, &SegmentedControl::currentIndexChanged, this, [this](int idx) {
+        if (m_controlBusy || idx < 0 || idx >= m_chargeModeKeys.size() || m_currentBatName.isEmpty()) {
+            return;
+        }
+        emit chargeModeRequested(m_currentBatName, m_chargeModeKeys[idx], m_currentChargeMode);
+    });
+    connect(m_profileControl, &SegmentedControl::currentIndexChanged, this, [this](int idx) {
+        if (m_controlBusy || idx < 0 || idx >= m_profileKeys.size()) {
+            return;
+        }
+        emit powerProfileRequested(m_profileKeys[idx]);
+    });
+    connect(m_usbSwitch, &AppleSwitch::toggledByUser, this, [this](bool enabled) {
+        if (m_controlBusy) {
+            return;
+        }
+        emit usbChargingRequested(enabled);
+    });
+
+    // 3. Middle Row: Power Chart (3) + Battery Health (2)
     auto* midRow = new QHBoxLayout();
-    midRow->setSpacing(14);
+    midRow->setSpacing(12);
 
     auto* chartCard = new Card();
-    chartCard->setMinimumHeight(236);
+    chartCard->setMinimumHeight(214);
     auto* chartHeader = makeCardHeader(icons::IconKind::Bolt, QStringLiteral("swap"), QStringLiteral("实时功耗曲线（近 5 分钟）"));
     m_powerSummary = new ElidedLabel(11, QFont::Normal, QStringLiteral("tertiary"));
     chartHeader->addSpacing(10);
@@ -1087,7 +1170,7 @@ BatteryPage::BatteryPage(QWidget* parent) : QWidget(parent) {
     chartLayout->addLayout(statsFooter);
 
     auto* healthCard = new Card();
-    healthCard->setMinimumHeight(236);
+    healthCard->setMinimumHeight(214);
     auto* healthHeader = makeCardHeader(icons::IconKind::Heart, QStringLiteral("battery"), QStringLiteral("电池健康与策略"));
     m_healthChip = new StatusChip();
     healthHeader->addStretch(1);
@@ -1120,10 +1203,10 @@ BatteryPage::BatteryPage(QWidget* parent) : QWidget(parent) {
 
     // 3. Bottom Row: Hardware Specs (1) + Peripheral Batteries (1)
     auto* botRow = new QHBoxLayout();
-    botRow->setSpacing(14);
+    botRow->setSpacing(12);
 
     auto* specCard = new Card();
-    specCard->setMinimumHeight(204);
+    specCard->setMinimumHeight(188);
     auto* specHeader = makeCardHeader(icons::IconKind::Plug, QStringLiteral("cpu"), QStringLiteral("电气与硬件参数"));
     m_specStats = new StatList({
         QStringLiteral("实时电压 / 标称"),
@@ -1142,7 +1225,7 @@ BatteryPage::BatteryPage(QWidget* parent) : QWidget(parent) {
     specLayout->addStretch(1);
 
     auto* periphCard = new Card();
-    periphCard->setMinimumHeight(204);
+    periphCard->setMinimumHeight(188);
     auto* periphHeader = makeCardHeader(icons::IconKind::Device, QStringLiteral("rx"), QStringLiteral("外设电池"));
     m_periphCount = makeLabel(QStringLiteral("UPower"), 11, QFont::Normal, QStringLiteral("tertiary"));
     periphHeader->addStretch(1);
@@ -1164,8 +1247,37 @@ BatteryPage::BatteryPage(QWidget* parent) : QWidget(parent) {
     root->addLayout(botRow, 1);
 }
 
+void BatteryPage::setControlBusy(bool busy, const QString& statusText, const QString& statusRole) {
+    m_controlBusy = busy;
+    m_chargeControl->setEnabled(!busy && !m_chargeModeKeys.isEmpty());
+    m_profileControl->setEnabled(!busy && !m_profileKeys.isEmpty());
+    m_usbSwitch->setEnabled(!busy && m_latestSnap.battery.usb_charging.has_value());
+    if (!statusText.isEmpty()) {
+        m_controlStatus->setState(statusText, statusRole);
+    }
+}
+
+void BatteryPage::showControlFeedback(bool ok, bool cancelled, const QString& message) {
+    setControlBusy(false);
+    if (ok) {
+        m_controlStatus->setState(message, QStringLiteral("good"));
+    } else if (cancelled) {
+        m_controlStatus->setState(message, QStringLiteral("tertiary"));
+    } else {
+        m_controlStatus->setState(message, QStringLiteral("warning"));
+    }
+    if (m_hasLatestSnap) {
+        setSnapshot(m_latestSnap);
+    }
+}
+
 void BatteryPage::setSnapshot(const MetricSnapshot& s) {
+    m_latestSnap = s;
+    m_hasLatestSnap = true;
     const auto& b = s.battery;
+    m_currentBatName = b.name;
+    m_currentChargeMode = b.charge_mode;
+
     const bool charging = (b.status == QStringLiteral("Charging"));
     const bool discharging = (b.status == QStringLiteral("Discharging"));
     const QColor bColor = theme::batteryColor(b.percent, charging);
@@ -1181,6 +1293,67 @@ void BatteryPage::setSnapshot(const MetricSnapshot& s) {
     const QString profileTxt = fmt::platformProfileLabel(b.platform_profile);
     m_profileChip->setVisible(!b.platform_profile.isEmpty());
     m_profileChip->setState(QStringLiteral("性能档位：%1").arg(profileTxt), QStringLiteral("cpu"));
+
+    // Update Power & Charging Control Card
+    if (!b.available_charge_modes.isEmpty()) {
+        m_chargeModeKeys = b.available_charge_modes;
+        QStringList labels;
+        for (const QString& key : m_chargeModeKeys) {
+            labels.append(fmt::chargeModeLabel(key));
+        }
+        m_chargeControl->setItems(labels);
+        m_chargeControl->setEnabled(!m_controlBusy);
+        const int activeChargeIdx = m_chargeModeKeys.indexOf(b.charge_mode);
+        if (!m_controlBusy && activeChargeIdx >= 0) {
+            m_chargeControl->setSilentIndex(activeChargeIdx, true);
+        }
+        if (b.charge_mode == QStringLiteral("Fast")) {
+            m_chargeDesc->setText(QStringLiteral("快速充电已激活 · 缩短充满耗时"));
+        } else if (b.charge_mode == QStringLiteral("Long_Life")) {
+            m_chargeDesc->setText(QStringLiteral("养护模式 · 限制充电上限延缓老化"));
+        } else {
+            m_chargeDesc->setText(b.charge_writable ? QStringLiteral("标准充电 · 支持免密切换快充") : QStringLiteral("标准充电 · 切快充将弹窗授权"));
+        }
+    } else {
+        m_chargeModeKeys.clear();
+        m_chargeControl->setEnabled(false);
+        m_chargeDesc->setText(QStringLiteral("当前电池未公开 charge_types 控制"));
+    }
+
+    if (!b.available_profiles.isEmpty()) {
+        m_profileKeys = b.available_profiles;
+        QStringList pLabels;
+        for (const QString& key : m_profileKeys) {
+            pLabels.append(fmt::platformProfileLabel(key));
+        }
+        m_profileControl->setItems(pLabels);
+        m_profileControl->setEnabled(!m_controlBusy);
+        const int activeProfIdx = m_profileKeys.indexOf(b.platform_profile);
+        if (!m_controlBusy && activeProfIdx >= 0) {
+            m_profileControl->setSilentIndex(activeProfIdx, true);
+        }
+        if (b.platform_profile == QStringLiteral("performance")) {
+            m_profileDesc->setText(QStringLiteral("高性能 · 优先释放 CPU/GPU 算力"));
+        } else if (b.platform_profile == QStringLiteral("low-power") || b.platform_profile == QStringLiteral("power-saver")) {
+            m_profileDesc->setText(QStringLiteral("低功耗 · 限制峰值功耗延长续航"));
+        } else {
+            m_profileDesc->setText(QStringLiteral("平衡 · 动态兼顾响应与能效"));
+        }
+    } else {
+        m_profileKeys.clear();
+        m_profileControl->setEnabled(false);
+        m_profileDesc->setText(QStringLiteral("未检测到平台性能档位接口"));
+    }
+
+    const bool hasUsb = b.usb_charging.has_value();
+    m_controlDivider->setVisible(hasUsb);
+    m_usbRow->setVisible(hasUsb);
+    if (hasUsb && !m_controlBusy) {
+        m_usbSwitch->setEnabled(true);
+        m_usbSwitch->setCheckedSilent(*b.usb_charging, true);
+    }
+
+    m_controlCard->setVisible(!m_chargeModeKeys.isEmpty() || !m_profileKeys.isEmpty() || hasUsb);
 
     if (!b.present) {
         setTextIfChanged(m_bigPercent, QStringLiteral("未检测到电池"));
@@ -1426,6 +1599,10 @@ DashboardWindow::DashboardWindow(QWidget* parent) : QMainWindow(parent) {
     connect(m_overview, &OverviewPage::openBatteryRequested, this, [this]() { switchToPage(1); });
     connect(m_overview, &OverviewPage::openProcessesRequested, this, [this]() { switchToPage(2); });
 
+    connect(m_batteryPage, &BatteryPage::chargeModeRequested, this, &DashboardWindow::chargeModeRequested);
+    connect(m_batteryPage, &BatteryPage::powerProfileRequested, this, &DashboardWindow::powerProfileRequested);
+    connect(m_batteryPage, &BatteryPage::usbChargingRequested, this, &DashboardWindow::usbChargingRequested);
+
     connect(new QShortcut(QKeySequence(QStringLiteral("Ctrl+1")), this), &QShortcut::activated, this, [this]() { switchToPage(0); });
     connect(new QShortcut(QKeySequence(QStringLiteral("Ctrl+2")), this), &QShortcut::activated, this, [this]() { switchToPage(1); });
     connect(new QShortcut(QKeySequence(QStringLiteral("Ctrl+3")), this), &QShortcut::activated, this, [this]() { switchToPage(2); });
@@ -1446,6 +1623,14 @@ void DashboardWindow::setSnapshot(const MetricSnapshot& snapshot) {
     m_overview->setSnapshot(snapshot);
     m_batteryPage->setSnapshot(snapshot);
     m_processPage->setSnapshot(snapshot);
+}
+
+void DashboardWindow::setPowerControlBusy(bool busy, const QString& statusText, const QString& role) {
+    m_batteryPage->setControlBusy(busy, statusText, role);
+}
+
+void DashboardWindow::showPowerControlFeedback(bool ok, bool cancelled, const QString& message) {
+    m_batteryPage->showControlFeedback(ok, cancelled, message);
 }
 
 void DashboardWindow::applyTheme() {

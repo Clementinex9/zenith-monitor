@@ -3,6 +3,7 @@
 #include "theme.h"
 
 #include <QLocalSocket>
+#include <QMutexLocker>
 #include <QStyleHints>
 #include <chrono>
 #include <csignal>
@@ -30,6 +31,19 @@ void unixSignalHandler(int) {
 SamplerThread::SamplerThread(double intervalSeconds, QObject* parent)
     : QThread(parent), m_intervalSeconds(std::max(0.25, intervalSeconds)) {}
 
+void SamplerThread::triggerImmediateSample() {
+    QMutexLocker locker(&m_waitMutex);
+    m_wakeRequested = true;
+    m_waitCond.wakeAll();
+}
+
+void SamplerThread::stopThread() {
+    requestInterruption();
+    QMutexLocker locker(&m_waitMutex);
+    m_wakeRequested = true;
+    m_waitCond.wakeAll();
+}
+
 void SamplerThread::run() {
     MetricsSampler sampler(true);
     using Clock = std::chrono::steady_clock;
@@ -51,12 +65,17 @@ void SamplerThread::run() {
         if (nextDeadline <= now) {
             nextDeadline = now + step;
         }
-        while (!isInterruptionRequested()) {
-            const auto remainingMs = std::chrono::duration_cast<std::chrono::milliseconds>(nextDeadline - Clock::now()).count();
-            if (remainingMs <= 0) {
-                break;
-            }
-            msleep(static_cast<unsigned long>(std::min<int64_t>(remainingMs, 50)));
+        const auto remainingMs = std::max<int64_t>(
+            1,
+            std::chrono::duration_cast<std::chrono::milliseconds>(nextDeadline - Clock::now()).count());
+
+        QMutexLocker locker(&m_waitMutex);
+        if (!isInterruptionRequested() && !m_wakeRequested) {
+            m_waitCond.wait(&m_waitMutex, static_cast<unsigned long>(remainingMs));
+        }
+        if (m_wakeRequested) {
+            m_wakeRequested = false;
+            nextDeadline = Clock::now();
         }
     }
     sampler.close();
@@ -115,11 +134,26 @@ ZenithController::ZenithController(QApplication* app, bool background, QObject* 
     m_hud = new HudWindow();
     m_tray = new TrayController(m_hud, this);
     m_sampler = new SamplerThread(1.0, this);
+    m_powerControl = new PowerController(this);
 
     connect(m_sampler, &SamplerThread::snapshotReady, this, &ZenithController::onSnapshot);
     connect(m_window, &DashboardWindow::hideRequested, this, &ZenithController::hideDashboard);
     connect(m_window, &DashboardWindow::quitRequested, this, &ZenithController::quit);
     connect(m_window, &DashboardWindow::appearanceToggleRequested, this, &ZenithController::cycleAppearance);
+
+    connect(m_window, &DashboardWindow::chargeModeRequested, m_powerControl, &PowerController::setChargeMode);
+    connect(m_window, &DashboardWindow::powerProfileRequested, m_powerControl, &PowerController::setPowerProfile);
+    connect(m_window, &DashboardWindow::usbChargingRequested, m_powerControl, &PowerController::setUsbCharging);
+
+    connect(m_powerControl, &PowerController::operationStarted, this, [this](const QString& label) {
+        m_window->setPowerControlBusy(true, label, QStringLiteral("cpu"));
+    });
+    connect(m_powerControl, &PowerController::operationFinished, this, [this](bool ok, bool cancelled, const QString& msg) {
+        m_window->showPowerControlFeedback(ok, cancelled, msg);
+        if (ok) {
+            m_sampler->triggerImmediateSample();
+        }
+    });
 
     connect(m_hud, &HudWindow::activated, this, &ZenithController::showDashboard);
     connect(m_tray, &TrayController::showDashboard, this, &ZenithController::showDashboard);
@@ -191,7 +225,7 @@ void ZenithController::quit() {
 
 void ZenithController::shutdownSampler() {
     if (m_sampler && m_sampler->isRunning()) {
-        m_sampler->requestInterruption();
+        m_sampler->stopThread();
         m_sampler->wait(2500);
     }
     runtime::clearRuntimeSnapshot();

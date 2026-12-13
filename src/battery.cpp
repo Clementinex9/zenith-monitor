@@ -14,6 +14,7 @@
 #include <QVariantMap>
 #include <atomic>
 #include <cmath>
+#include <unistd.h>
 
 namespace zenith {
 
@@ -67,6 +68,24 @@ QString parseActiveBracketToken(const QString& raw) {
     }
     const QStringList parts = raw.split(QLatin1Char(' '), Qt::SkipEmptyParts);
     return parts.isEmpty() ? QString() : parts.first().trimmed();
+}
+
+QStringList parseChargeModeChoices(const QString& raw) {
+    QStringList choices;
+    const QStringList parts = raw.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    for (QString token : parts) {
+        token.remove(QLatin1Char('['));
+        token.remove(QLatin1Char(']'));
+        token = token.trimmed();
+        if (!token.isEmpty() && !choices.contains(token)) {
+            choices.append(token);
+        }
+    }
+    return choices;
+}
+
+bool isSysfsWritable(const QString& path) {
+    return ::access(path.toUtf8().constData(), W_OK) == 0;
 }
 
 QString mapUPowerDeviceType(uint typeVal) {
@@ -410,8 +429,11 @@ BatteryMetrics BatteryCollector::sample() {
         }
 
         if (out.charge_mode.isEmpty()) {
-            if (auto ct = readTextFile(base + QStringLiteral("/charge_types"))) {
+            const QString ctPath = base + QStringLiteral("/charge_types");
+            if (auto ct = readTextFile(ctPath)) {
                 out.charge_mode = parseActiveBracketToken(*ct);
+                out.available_charge_modes = parseChargeModeChoices(*ct);
+                out.charge_writable = isSysfsWritable(ctPath);
             }
         }
         if (!out.conservation_mode.has_value()) {
@@ -475,7 +497,7 @@ BatteryMetrics BatteryCollector::sample() {
         out.time_remaining_sec = m_upowerTimeRemaining;
     }
 
-    // IdeaPad / ACPI conservation mode & platform profile
+    // IdeaPad / ACPI conservation mode, USB charging & platform profile
     QDir ideapadDir(m_sysRoot + QStringLiteral("/bus/platform/drivers/ideapad_acpi"));
     if (ideapadDir.exists()) {
         const QStringList devs = ideapadDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
@@ -485,12 +507,22 @@ BatteryMetrics BatteryCollector::sample() {
             }
             if (auto cm = readInt(ideapadDir.filePath(dev + QStringLiteral("/conservation_mode")))) {
                 out.conservation_mode = (*cm != 0);
+            }
+            const QString usbPath = ideapadDir.filePath(dev + QStringLiteral("/usb_charging"));
+            if (auto uc = readInt(usbPath)) {
+                out.usb_charging = (*uc != 0);
+                out.usb_charging_writable = isSysfsWritable(usbPath);
+            }
+            if (out.conservation_mode.has_value() || out.usb_charging.has_value()) {
                 break;
             }
         }
     }
 
     out.platform_profile = readTextFile(m_sysRoot + QStringLiteral("/firmware/acpi/platform_profile")).value_or(QString());
+    if (auto choices = readTextFile(m_sysRoot + QStringLiteral("/firmware/acpi/platform_profile_choices"))) {
+        out.available_profiles = choices->split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    }
 
     return out;
 }

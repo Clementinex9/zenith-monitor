@@ -1031,8 +1031,11 @@ static QJsonObject batteryToJson(const BatteryMetrics& b, bool includePeripheral
     obj.insert(QStringLiteral("temperature_c"), optDouble(b.temperature_c));
     obj.insert(QStringLiteral("time_remaining_sec"), optInt64(b.time_remaining_sec));
     obj.insert(QStringLiteral("charge_mode"), b.charge_mode);
+    obj.insert(QStringLiteral("available_charge_modes"), QJsonArray::fromStringList(b.available_charge_modes));
     obj.insert(QStringLiteral("conservation_mode"), optBool(b.conservation_mode));
     obj.insert(QStringLiteral("platform_profile"), b.platform_profile);
+    obj.insert(QStringLiteral("available_profiles"), QJsonArray::fromStringList(b.available_profiles));
+    obj.insert(QStringLiteral("usb_charging"), optBool(b.usb_charging));
     obj.insert(QStringLiteral("manufacturer"), b.manufacturer);
     obj.insert(QStringLiteral("model_name"), b.model_name);
     obj.insert(QStringLiteral("serial_number"), b.serial_number);
