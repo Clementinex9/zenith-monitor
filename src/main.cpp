@@ -99,6 +99,11 @@ int renderPreviews(QApplication& app, const QString& outDir) {
     captureWidget(&win, QStringLiteral("overview_light.png"));
     win.switchToPage(1, false);
     captureWidget(&win, QStringLiteral("battery_light.png"));
+    win.switchToPage(2, false);
+    captureWidget(&win, QStringLiteral("processes_light.png"));
+
+    hud.setExpanded(true, false);
+    captureWidget(&hud, QStringLiteral("hud_light.png"));
 
     // Dark mode captures
     zenith::theme::setAppearanceMode(zenith::theme::AppearanceMode::Dark, false);

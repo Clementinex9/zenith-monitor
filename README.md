@@ -19,11 +19,11 @@
 
 ## ✨ 界面预览
 
-### 1. 概览仪表盘（深色 / 浅色外观实时跟随）
+### 1. 概览仪表盘（浅色 / 深色外观实时跟随）
 
 <p align="center">
-  <img src="docs/images/overview_dark.png" width="49%" alt="Zenith Monitor 概览深色模式" />
   <img src="docs/images/overview_light.png" width="49%" alt="Zenith Monitor 概览浅色模式" />
+  <img src="docs/images/overview_dark.png" width="49%" alt="Zenith Monitor 概览深色模式" />
 </p>
 
 - **统一标题栏**：macOS 交通灯按钮（失焦自动去饱和、悬停呈现符号）、滑动分段导航胶囊（**概览 / 电池与电源 / 活跃进程**）、实时电量微标、浅色/深色/跟随系统一键切换及等宽时钟。
@@ -35,8 +35,8 @@
 ### 2. 电池与电源详情（全只读硬件与外设电量）
 
 <p align="center">
-  <img src="docs/images/battery_dark.png" width="49%" alt="电池与电源深色模式" />
   <img src="docs/images/battery_light.png" width="49%" alt="电池与电源浅色模式" />
+  <img src="docs/images/battery_dark.png" width="49%" alt="电池与电源深色模式" />
 </p>
 
 - **主电池状态与预估**：实时电量胶囊进度条、充放电状态、预估充满 / 剩余可用时间、实时输入/输出功率（`+W` / `-W`）及 ACPI 性能档位（`low-power` / `balanced` / `performance`）。
@@ -49,9 +49,19 @@
 ### 3. 活跃进程 & 顶部悬浮 HUD
 
 <p align="center">
-  <img src="docs/images/processes_dark.png" width="60%" alt="活跃进程视图" />
-  <img src="docs/images/hud_dark.png" width="38%" alt="顶部悬浮 HUD" />
+  <img src="docs/images/processes_light.png" width="60%" alt="活跃进程浅色模式" />
+  <img src="docs/images/hud_light.png" width="38%" alt="顶部悬浮 HUD 浅色模式" />
 </p>
+
+<details>
+<summary>点击展开深色模式截图（活跃进程 & 悬浮 HUD）</summary>
+
+<p align="center">
+  <img src="docs/images/processes_dark.png" width="60%" alt="活跃进程深色模式" />
+  <img src="docs/images/hud_dark.png" width="38%" alt="顶部悬浮 HUD 深色模式" />
+</p>
+
+</details>
 
 - **活跃进程**：支持按进程名或 PID 实时搜索，支持按 **CPU / 内存 / PID** 排序，高占用进程自动高亮提示。
 - **顶部悬浮 HUD & GNOME 顶栏扩展**：无顶栏扩展桌面下提供磨砂胶囊悬浮 HUD（悬停平滑展开详情）与系统托盘图标；启用配套 GNOME Shell 扩展时二者自动隐藏，避免重复显示。
